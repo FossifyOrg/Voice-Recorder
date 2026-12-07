@@ -87,6 +87,12 @@ class Config(context: Context) : BaseConfig(context) {
         set(lastRecycleBinCheck) = prefs.edit().putLong(LAST_RECYCLE_BIN_CHECK, lastRecycleBinCheck)
             .apply()
 
+    var resumeAfterProfileSwitch: Boolean
+        get() = prefs.getBoolean(RESUME_AFTER_PROFILE_SWITCH, false)
+        set(resumeAfterProfileSwitch) = prefs.edit {
+            putBoolean(RESUME_AFTER_PROFILE_SWITCH, resumeAfterProfileSwitch)
+        }
+
     var keepScreenOn: Boolean
         get() = prefs.getBoolean(KEEP_SCREEN_ON, true)
         set(keepScreenOn) = prefs.edit().putBoolean(KEEP_SCREEN_ON, keepScreenOn).apply()

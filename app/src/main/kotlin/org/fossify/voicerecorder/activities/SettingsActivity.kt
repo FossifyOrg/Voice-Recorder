@@ -3,6 +3,7 @@ package org.fossify.voicerecorder.activities
 import android.content.Intent
 import android.media.MediaRecorder
 import android.os.Bundle
+import android.os.UserManager
 import org.fossify.commons.dialogs.ChangeDateTimeFormatDialog
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.dialogs.RadioGroupDialog
@@ -73,6 +74,7 @@ class SettingsActivity : SimpleActivity() {
         setupSamplingRate()
         setupMicrophoneMode()
         setupRecordAfterLaunch()
+        setupResumeAfterProfileSwitch()
         setupKeepScreenOn()
         setupUseRecycleBin()
         setupEmptyRecycleBin()
@@ -271,6 +273,15 @@ class SettingsActivity : SimpleActivity() {
         binding.settingsRecordAfterLaunchHolder.setOnClickListener {
             binding.settingsRecordAfterLaunch.toggle()
             config.recordAfterLaunch = binding.settingsRecordAfterLaunch.isChecked
+        }
+    }
+
+    private fun setupResumeAfterProfileSwitch() {
+        binding.settingsResumeAfterProfileSwitchHolder.beVisibleIf(UserManager.supportsMultipleUsers())
+        binding.settingsResumeAfterProfileSwitch.isChecked = config.resumeAfterProfileSwitch
+        binding.settingsResumeAfterProfileSwitchHolder.setOnClickListener {
+            binding.settingsResumeAfterProfileSwitch.toggle()
+            config.resumeAfterProfileSwitch = binding.settingsResumeAfterProfileSwitch.isChecked
         }
     }
 

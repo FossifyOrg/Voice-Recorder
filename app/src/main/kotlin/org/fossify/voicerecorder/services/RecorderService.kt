@@ -6,12 +6,16 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.IBinder
 import android.provider.DocumentsContract
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import org.fossify.commons.extensions.createDocumentUriUsingFirstParentTreeUri
 import org.fossify.commons.extensions.createSAFFileSdk30
@@ -65,6 +69,31 @@ class RecorderService : Service() {
     private var durationTimer = Timer()
     private var amplitudeTimer = Timer()
     private var recorder: Recorder? = null
+    private var isInForeground = false
+
+    // set when the recording was interrupted because the user switched to another profile
+    private var resumeWhenProfileReturns = false
+
+    private val userSwitchReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_USER_BACKGROUND -> onProfileSentToBackground()
+                Intent.ACTION_USER_FOREGROUND -> onProfileBroughtToForeground()
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // these broadcasts are only delivered to receivers registered at runtime
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_USER_BACKGROUND)
+            addAction(Intent.ACTION_USER_FOREGROUND)
+        }
+        ContextCompat.registerReceiver(
+            this, userSwitchReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -84,6 +113,8 @@ class RecorderService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        unregisterReceiver(userSwitchReceiver)
+        resumeWhenProfileReturns = false
         stopRecording()
         isRunning = false
         updateWidgets(false)
@@ -92,6 +123,7 @@ class RecorderService : Service() {
     // mp4 output format with aac encoding should produce good enough m4a files according to https://stackoverflow.com/a/33054794/1967672
     @SuppressLint("DiscouragedApi")
     private fun startRecording() {
+        resumeWhenProfileReturns = false
         isRunning = true
         updateWidgets(true)
         if (status == RECORDING_RUNNING) {
@@ -139,7 +171,13 @@ class RecorderService : Service() {
             duration = 0
             status = RECORDING_RUNNING
             broadcastRecorderInfo()
-            startForeground(RECORDER_RUNNING_NOTIF_ID, showNotification())
+            if (isInForeground) {
+                // don't call startForeground() again, it could be refused while in background
+                updateNotification()
+            } else {
+                startForeground(RECORDER_RUNNING_NOTIF_ID, showNotification())
+                isInForeground = true
+            }
 
             durationTimer = Timer()
             durationTimer.scheduleAtFixedRate(getDurationUpdateTask(), 1000, 1000)
@@ -172,15 +210,62 @@ class RecorderService : Service() {
                 e.printStackTrace()
             }
 
+            val savedPath = recordingPath
+            val savedUri = resultUri
             ensureBackgroundThread {
-                scanRecording()
+                scanRecording(savedPath, savedUri)
                 EventBus.getDefault().post(Events.RecordingCompleted())
             }
         }
         recorder = null
     }
 
+    /**
+     * The system silences microphone input for apps of a user profile that is in the background,
+     * so finish and save the current recording when switching away from this profile and start
+     * a new one once the user switches back. The service stays in the foreground meanwhile, which
+     * keeps the microphone access granted when the recording was started from the app.
+     */
+    private fun onProfileSentToBackground() {
+        if (!config.resumeAfterProfileSwitch || status != RECORDING_RUNNING) {
+            return
+        }
+
+        stopRecording()
+        resumeWhenProfileReturns = true
+        status = RECORDING_PAUSED
+        broadcastStatus()
+        updateNotification()
+    }
+
+    private fun onProfileBroughtToForeground() {
+        if (!resumeWhenProfileReturns) {
+            return
+        }
+
+        if (!config.resumeAfterProfileSwitch) {
+            resumeWhenProfileReturns = false
+            status = RECORDING_STOPPED
+            broadcastStatus()
+            stopSelf()
+            return
+        }
+
+        resumeFromProfileSwitch()
+    }
+
+    private fun resumeFromProfileSwitch() {
+        resumeWhenProfileReturns = false
+        startRecording()
+        if (status != RECORDING_RUNNING) {
+            broadcastStatus()
+            stopSelf()
+        }
+    }
+
     private fun cancelRecording() {
+        val hasActiveRecording = recorder != null
+        resumeWhenProfileReturns = false
         durationTimer.cancel()
         amplitudeTimer.cancel()
         status = RECORDING_STOPPED
@@ -194,11 +279,13 @@ class RecorderService : Service() {
         }
 
         recorder = null
-        if (isRPlus()) {
-            val recordingUri = createDocumentUriUsingFirstParentTreeUri(recordingPath)
-            DocumentsContract.deleteDocument(contentResolver, recordingUri)
-        } else {
-            File(recordingPath).delete()
+        if (hasActiveRecording && recordingPath.isNotEmpty()) {
+            if (isRPlus()) {
+                val recordingUri = createDocumentUriUsingFirstParentTreeUri(recordingPath)
+                DocumentsContract.deleteDocument(contentResolver, recordingUri)
+            } else {
+                File(recordingPath).delete()
+            }
         }
 
         EventBus.getDefault().post(Events.RecordingCompleted())
@@ -220,6 +307,12 @@ class RecorderService : Service() {
 
     @SuppressLint("NewApi")
     private fun togglePause() {
+        if (resumeWhenProfileReturns) {
+            // the previous part was already saved, start a new one instead of resuming
+            resumeFromProfileSwitch()
+            return
+        }
+
         try {
             if (status == RECORDING_RUNNING) {
                 recorder?.pause()
@@ -235,18 +328,18 @@ class RecorderService : Service() {
         }
     }
 
-    private fun scanRecording() {
+    private fun scanRecording(path: String, savedUri: Uri?) {
         MediaScannerConnection.scanFile(
             this,
-            arrayOf(recordingPath),
-            arrayOf(recordingPath.getMimeType())
+            arrayOf(path),
+            arrayOf(path.getMimeType())
         ) { _, uri ->
             if (uri == null) {
                 toast(org.fossify.commons.R.string.unknown_error_occurred)
                 return@scanFile
             }
 
-            recordingSavedSuccessfully(resultUri ?: uri)
+            recordingSavedSuccessfully(savedUri ?: uri)
         }
     }
 
@@ -274,6 +367,11 @@ class RecorderService : Service() {
                 }
             }
         }
+    }
+
+    private fun updateNotification() {
+        val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.notify(RECORDER_RUNNING_NOTIF_ID, showNotification())
     }
 
     private fun showNotification(): Notification {

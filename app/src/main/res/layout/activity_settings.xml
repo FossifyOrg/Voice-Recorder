@@ -172,6 +172,21 @@
             </RelativeLayout>
 
             <RelativeLayout
+                android:id="@+id/settings_resume_after_profile_switch_holder"
+                style="@style/SettingsHolderSwitchStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyMaterialSwitch
+                    android:id="@+id/settings_resume_after_profile_switch"
+                    style="@style/SettingsSwitchStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/resume_after_profile_switch" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
                 android:id="@+id/settings_keep_screen_on_holder"
                 style="@style/SettingsHolderSwitchStyle"
                 android:layout_width="match_parent"
