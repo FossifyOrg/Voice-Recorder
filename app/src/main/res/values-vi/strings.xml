@@ -8,13 +8,17 @@
     <string name="paused">Tạm dừng</string>
     <string name="recorder">Ghi âm</string>
     <string name="player">Phát lại</string>
+    <string name="change_microphone_mode_confirmation">Chế độ này thay đổi cách thiết bị định tuyến và xử lý âm thanh. Tùy thiết bị, âm lượng, mức nhiễu và các đặc tính khác của âm thanh có thể thay đổi.</string>
     <string name="delete_recordings_confirmation">Xóa %s\?</string>
     <plurals name="delete_recordings">
         <item quantity="other">%d bản ghi</item>
     </plurals>
     <string name="save_recordings_in">Thư mục lưu bản ghi âm</string>
+    <string name="filename_pattern">Mẫu tên tệp</string>
+    <string name="filename_pattern_must_contain_all">Để tên tệp không trùng nhau, mẫu phải có đủ các ký hiệu %Y, %M, %D, %h, %m và %s.</string>
     <string name="audio_source">Nguồn âm thanh</string>
     <string name="record_after_launch">Tự động ghi âm ngay sau khi chạy ứng dụng</string>
+    <string name="sample_rate">Tần số lấy mẫu</string>
     <string name="microphone_mode_camcorder">Máy ảnh</string>
     <string name="microphone_mode_unprocessed">Chưa qua xử lý</string>
     <string name="microphone_mode_voice_recognition">Nhận diện giọng nói</string>
@@ -23,6 +27,7 @@
     <string name="faq_1_title">Tôi có thể ẩn biểu tượng thông báo trong khi ghi không\?</string>
     <string name="faq_1_text">Dạ, nó phụ thuộc. Khi bạn sử dụng thiết bị của mình, bạn không thể ẩn hoàn toàn thông báo của các ứng dụng như thế này nữa. Nếu bạn chọn mục cài đặt phù hợp, ứng dụng sẽ cố gắng hết sức để ẩn mục đó. Tuy nhiên, bạn có thể ẩn nó trên màn hình khóa nếu bạn tắt hiển thị các thông báo nhạy cảm trong cài đặt thiết bị của mình.</string>
     <string name="discard_recording_confirmation">Bạn có chắc muốn hủy bản ghi âm này? Bản ghi âm sẽ không thể được phục hồi.</string>
+    <string name="microphone_mode">Chế độ micrô</string>
     <string name="bitrate">Bitrate</string>
     <string name="discard_recording">Hủy ghi âm</string>
     <string name="keep_screen_on">Giữ màn hình sáng trong khi ghi âm</string>
