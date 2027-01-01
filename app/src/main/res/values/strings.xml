@@ -7,6 +7,7 @@
     <string name="recording_saved_successfully">Recording saved successfully</string>
     <string name="recording_too_short">Recording was too short to record!</string>
     <string name="recording">Recording</string>
+    <string name="toggle_recording">Toggle recording</string>
     <string name="no_recordings_found">No recordings created by this app\nhave been found</string>
     <string name="no_recordings_in_folder_found">No recordings have been found\nin the selected folder</string>
     <string name="paused">Paused</string>
